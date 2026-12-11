@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國立旗立農工闖關遊戲網頁</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 產生互動音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Google Fonts 思源黑體與圓體風格 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef3c7 50%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* 卡片進場與切換動畫 */
+        .page-transition {
+            animation: fadeInScale 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeInScale {
+            0% {
+                opacity: 0;
+                transform: translateY(15px) scale(0.98);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* 九宮格按鈕立體與點擊效果 */
+        .grid-btn {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 #cbd5e1;
+        }
+        .grid-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #cbd5e1;
+        }
+
+        /* 選中正確的樣式 */
+        .grid-btn.selected-correct {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: white;
+            border-color: #15803d;
+            box-shadow: 0 6px 0 #15803d;
+            transform: scale(1.03);
+        }
+
+        /* 選中錯誤的樣式 */
+        .grid-btn.selected-wrong {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+            border-color: #b91c1c;
+            box-shadow: 0 6px 0 #b91c1c;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-6px); }
+        }
+
+        /* 浮動獎盃動畫 */
+        .float-anim {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* 彩帶畫布 */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- 慶祝彩帶畫布 -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- 自訂提示訊息框 (取代 alert) -->
+    <div id="toast-box" class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50 hidden transition-all duration-300">
+        <div id="toast-content" class="px-6 py-3 rounded-full shadow-xl font-bold text-white text-base sm:text-lg flex items-center gap-2">
+            <span id="toast-icon">💡</span>
+            <span id="toast-text">提示訊息</span>
+        </div>
+    </div>
+
+    <!-- 主應用程式容器 -->
+    <main class="w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-emerald-500 overflow-hidden relative">
+        
+        <!-- 頂部標題欄 -->
+        <header class="bg-gradient-to-r from-emerald-600 via-teal-600 to-green-600 text-white p-4 sm:p-6 text-center relative shadow-md">
+            <div class="inline-block bg-yellow-400 text-emerald-950 text-xs sm:text-sm font-black px-3 py-1 rounded-full mb-2 shadow-sm">
+                🎓 招生宣導互動體驗
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black tracking-wider drop-shadow">
+                國立旗立農工闖關遊戲網頁
+            </h1>
+            <!-- 進度指示器 -->
+            <div class="flex justify-center items-center gap-2 mt-4">
+                <div id="step-dot-1" class="h-2.5 w-10 rounded-full bg-yellow-300 transition-all"></div>
+                <div id="step-dot-2" class="h-2.5 w-10 rounded-full bg-white/40 transition-all"></div>
+                <div id="step-dot-3" class="h-2.5 w-10 rounded-full bg-white/40 transition-all"></div>
+                <div id="step-dot-4" class="h-2.5 w-10 rounded-full bg-white/40 transition-all"></div>
+            </div>
+        </header>
+
+        <!-- ==================== 第一頁：闖關說明 ==================== -->
+        <section id="page-1" class="p-5 sm:p-8 page-transition">
+            <div class="flex items-center gap-3 mb-5">
+                <span class="text-3xl sm:text-4xl">📢</span>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-emerald-800">闖關說明與學校介紹</h2>
+            </div>
+
+            <div class="space-y-4 text-gray-800 text-base sm:text-lg">
+                <!-- 說明 1 -->
+                <div class="bg-emerald-50 border-l-8 border-emerald-500 p-4 rounded-2xl shadow-sm flex items-start gap-3">
+                    <span class="bg-emerald-600 text-white font-black rounded-full w-7 h-7 flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <div>
+                        <p class="font-bold text-emerald-950 text-lg sm:text-xl">我們學校 — 國立旗山農工</p>
+                        <p class="text-sm text-emerald-700 mt-1">歷史悠久、校風純樸，培養全方位技術人才的優質國立學府！</p>
+                    </div>
+                </div>
+
+                <!-- 說明 2 -->
+                <div class="bg-amber-50 border-l-8 border-amber-500 p-4 rounded-2xl shadow-sm flex items-start gap-3">
+                    <span class="bg-amber-500 text-white font-black rounded-full w-7 h-7 flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <div class="w-full">
+                        <p class="font-bold text-amber-950 text-lg sm:text-xl mb-2">旗山農工科有 9 大科：</p>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🌱 農經科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🌺 園藝科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🐄 畜保科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🧵 家政科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🍞 食品科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🤖 生物機電科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🚗 汽車科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">⚙️ 機械科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">⚡ 電機科</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 說明 3 -->
+                <div class="bg-sky-50 border-l-8 border-sky-500 p-4 rounded-2xl shadow-sm flex items-start gap-3">
+                    <span class="bg-sky-600 text-white font-black rounded-full w-7 h-7 flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <div>
+                        <p class="font-bold text-sky-950 text-lg sm:text-xl">有專車且<span class="text-rose-600 underline decoration-wavy">免費</span>，上車點就在您們學校附近！</p>
+                        <p class="text-sm text-sky-700 mt-1">上下學通勤免煩惱，省錢又安全！</p>
+                    </div>
+                </div>
+
+                <!-- 說明 4 -->
+                <div class="bg-rose-50 border-l-8 border-rose-500 p-4 rounded-2xl shadow-sm flex items-start gap-3">
+                    <span class="bg-rose-500 text-white font-black rounded-full w-7 h-7 flex items-center justify-center shrink-0 mt-0.5">4</span>
+                    <div>
+                        <p class="font-bold text-rose-950 text-lg sm:text-xl">下面開始闖關，答對越多題送的禮物越好喔！🎁</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8">
+                <button onclick="startGame()" class="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-xl sm:text-2xl rounded-2xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
+                    <span>🚀 準備好了！開始闖關</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 第二頁：九宮格選題遊戲 ==================== -->
+        <section id="page-2" class="p-5 sm:p-8 hidden page-transition">
+            <div class="text-center mb-4">
+                <span class="inline-block bg-emerald-100 text-emerald-800 font-extrabold px-4 py-1 rounded-full text-sm mb-2">
+                    第一關：九宮格大考驗
+                </span>
+                <h2 class="text-xl sm:text-2xl font-black text-gray-800">
+                    請選出與「旗山農工」相關的正確敘述！
+                </h2>
+                <p class="text-emerald-700 font-bold mt-1 text-base sm:text-lg">
+                    🎯 選中 <span class="text-rose-600 text-xl font-black">3 個</span> 正確答案即可獲得小禮物！
+                </p>
+            </div>
+
+            <!-- 即時狀態列 -->
+            <div class="flex justify-between items-center bg-gray-100 px-4 py-3 rounded-2xl mb-5 border border-gray-200">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm sm:text-base font-bold text-gray-600">已答對：</span>
+                    <span id="correct-count" class="text-2xl font-black text-emerald-600">0</span>
+                    <span class="text-gray-500 font-bold">/ 3 題</span>
+                </div>
+                <div id="gift-badge" class="bg-gray-300 text-gray-600 px-3 py-1 rounded-xl text-xs sm:text-sm font-bold transition-all">
+                    🔒 小禮物尚未解鎖
+                </div>
+            </div>
+
+            <!-- 九宮格大方塊選題區 -->
+            <div id="grid-container" class="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+                <!-- 由 JavaScript 動態生成 9 個大方塊 -->
+            </div>
+
+            <!-- 底部操作按鈕 -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="resetGrid()" class="sm:w-1/3 py-3.5 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold text-base sm:text-lg rounded-2xl transition active:scale-95 cursor-pointer">
+                    🔄 重新選擇
+                </button>
+                <button id="next-to-page3-btn" onclick="goToPage3()" class="sm:w-2/3 py-3.5 bg-gray-400 text-white font-black text-lg sm:text-xl rounded-2xl shadow-md transition flex items-center justify-center gap-2 cursor-not-allowed" disabled>
+                    <span>請先選中 3 個正確答案</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 第三頁：未來就讀意願調查 ==================== -->
+        <section id="page-3" class="p-5 sm:p-8 hidden page-transition">
+            <div class="text-center mb-6">
+                <span class="inline-block bg-purple-100 text-purple-800 font-extrabold px-4 py-1 rounded-full text-sm mb-2">
+                    最終關卡：升學志向調查
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-black text-gray-800 mt-2">
+                    請問您將來就讀的意願？
+                </h2>
+                <p class="text-gray-500 font-medium mt-2 text-sm sm:text-base">
+                    （請點擊下方大方塊選擇您的想法，選哪一個都有獎喔！✨）
+                </p>
+            </div>
+
+            <!-- 兩大選項方塊 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 my-6">
+                <!-- 選項 (1) 高職 -->
+                <button onclick="selectFuture('高職')" class="group relative bg-gradient-to-br from-emerald-50 to-teal-100 hover:from-emerald-500 hover:to-teal-600 border-4 border-emerald-400 hover:border-emerald-600 rounded-3xl p-6 sm:p-8 text-center shadow-lg transition-all duration-300 transform hover:-translate-y-1 active:scale-95 cursor-pointer">
+                    <div class="text-5xl sm:text-6xl mb-3 group-hover:scale-110 transition-transform">🛠️</div>
+                    <div class="inline-block bg-emerald-600 text-white group-hover:bg-white group-hover:text-emerald-700 font-black px-3 py-1 rounded-full text-sm mb-2">
+                        選項 (1)
+                    </div>
+                    <h3 class="text-2xl sm:text-3xl font-black text-emerald-950 group-hover:text-white">
+                        高職
+                    </h3>
+                    <p class="text-emerald-700 group-hover:text-emerald-100 text-sm mt-2 font-medium">
+                        學得一技之長、升學就業雙軌並進！
+                    </p>
+                </button>
+
+                <!-- 選項 (2) 高中 -->
+                <button onclick="selectFuture('高中')" class="group relative bg-gradient-to-br from-sky-50 to-indigo-100 hover:from-sky-500 hover:to-indigo-600 border-4 border-sky-400 hover:border-sky-600 rounded-3xl p-6 sm:p-8 text-center shadow-lg transition-all duration-300 transform hover:-translate-y-1 active:scale-95 cursor-pointer">
+                    <div class="text-5xl sm:text-6xl mb-3 group-hover:scale-110 transition-transform">📚</div>
+                    <div class="inline-block bg-sky-600 text-white group-hover:bg-white group-hover:text-sky-700 font-black px-3 py-1 rounded-full text-sm mb-2">
+                        選項 (2)
+                    </div>
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-950 group-hover:text-white">
+                        高中
+                    </h3>
+                    <p class="text-sky-700 group-hover:text-sky-100 text-sm mt-2 font-medium">
+                        探索學術知識、邁向理想大學！
+                    </p>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 第四頁：闖關成功與禮物兌換 ==================== -->
+        <section id="page-4" class="p-6 sm:p-8 hidden page-transition text-center">
+            <div class="float-anim text-6xl sm:text-7xl mb-3">🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-emerald-700 mb-2">
+                恭喜您！全部闖關成功！
+            </h2>
+            <p class="text-gray-600 font-bold text-base sm:text-lg mb-6">
+                感謝您的熱情參與，歡迎加入國立旗山農工大家庭！
+            </p>
+
+            <!-- 成績與禮物兌換券卡片 -->
+            <div class="bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-4 border-dashed border-amber-400 rounded-3xl p-5 sm:p-6 mb-6 shadow-inner relative">
+                <div class="text-xs font-black tracking-widest text-amber-600 uppercase mb-1">
+                    ★ 國立旗山農工 闖關獎勵憑證 ★
+                </div>
+                <div id="reward-tier-title" class="text-2xl sm:text-3xl font-black text-rose-600 my-2">
+                    🎁 豪華精美好禮一份
+                </div>
+                <div class="bg-white/80 rounded-2xl p-4 mt-3 text-left space-y-2 border border-amber-200 text-sm sm:text-base">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600 font-bold">九宮格答對題數：</span>
+                        <span id="final-score-text" class="font-black text-emerald-700">3 題</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600 font-bold">未來就讀意願：</span>
+                        <span id="final-choice-text" class="font-black text-indigo-700">高職 (答對！)</span>
+                    </div>
+                    <div class="flex justify-between border-t border-amber-200 pt-2">
+                        <span class="text-gray-600 font-bold">總評價：</span>
+                        <span class="font-black text-amber-600">⭐⭐⭐⭐⭐ 滿分過關</span>
+                    </div>
+                </div>
+                <p class="text-xs sm:text-sm text-amber-800 font-bold mt-4">
+                    👉 請出示此畫面給現場工作人員兌換禮物喔！
+                </p>
+            </div>
+
+            <button onclick="restartAll()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg rounded-2xl shadow-md transition active:scale-95 cursor-pointer">
+                🔁 讓下一位同學挑戰（重新開始）
+            </button>
+        </section>
+
+    </main>
+
+    <!-- 頁尾版權 -->
+    <footer class="mt-4 text-center text-gray-600 text-xs sm:text-sm font-medium">
+        國立旗山農工 招生宣導互動系統 © 2026
+    </footer>
+
+    <script>
+        // ==================== 遊戲資料設定 ====================
+        // 九宮格題目資料：7個正確（旗山農工、專車免費、畜保科、食品科、機械科、電機科、家政科），2個干擾項（立志工商、專車需要錢）
+        const gridItems = [
+            { id: 1, num: "１", text: "旗山農工", isCorrect: true, hint: "答對了！我們就是國立旗山農工！" },
+            { id: 2, num: "２", text: "立志工商", isCorrect: false, hint: "哎呀！這是別所學校喔，我們是旗山農工！" },
+            { id: 3, num: "３", text: "專車免費", isCorrect: true, hint: "答對了！專車完全免費，上車點就在附近！" },
+            { id: 4, num: "４", text: "專車需要錢", isCorrect: false, hint: "不對喔！旗山農工的專車是免費的！" },
+            { id: 5, num: "５", text: "畜保科", isCorrect: true, hint: "答對了！畜保科是旗山農工 9 大科之一！" },
+            { id: 6, num: "６", text: "食品科", isCorrect: true, hint: "答對了！食品科是旗山農工 9 大科之一！" },
+            { id: 7, num: "７", text: "機械科", isCorrect: true, hint: "答對了！機械科是旗山農工 9 大科之一！" },
+            { id: 8, num: "８", text: "電機科", isCorrect: true, hint: "答對了！電機科是旗山農工 9 大科之一！" },
+            { id: 9, num: "９", text: "家政科", isCorrect: true, hint: "答對了！家政科是旗山農工 9 大科之一！" }
+        ];
+
+        // 遊戲狀態變數
+        let selectedIds = new Set();
+        let correctCount = 0;
+        let futureChoice = "";
+        let audioInitialized = false;
+
+        // ==================== 音效系統 (使用 Tone.js) ====================
+        function initAudio() {
+            if (!audioInitialized && typeof Tone !== 'undefined') {
+                Tone.start();
+                audioInitialized = true;
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                const synth = new Tone.Synth().toDestination();
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease("E5", "16n", now);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.08);
+                } else if (type === 'wrong') {
+                    const saw = new Tone.Synth({ oscillator: { type: "sawtooth" } }).toDestination();
+                    saw.triggerAttackRelease("G2", "8n", now);
+                } else if (type === 'win') {
+                    const poly = new Tone.PolySynth().toDestination();
+                    poly.triggerAttackRelease(["C5", "E5", "G5", "C6"], "4n", now);
+                }
+            } catch (e) {
+                console.warn("Audio playback skipped:", e);
+            }
+        }
+
+        // ==================== 提示訊息 (Toast) ====================
+        let toastTimeout;
+        function showToast(message, type = 'info') {
+            const box = document.getElementById('toast-box');
+            const content = document.getElementById('toast-content');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-text');
+
+            clearTimeout(toastTimeout);
+            text.textContent = message;
+
+            content.className = "px-5 py-3 rounded-full shadow-2xl font-bold text-white text-sm sm:text-base flex items-center gap-2 ";
+            if (type === 'success') {
+                content.className += "bg-emerald-600";
+                icon.textContent = "✅";
+            } else if (type === 'error') {
+                content.className += "bg-rose-600";
+                icon.textContent = "❌";
+            } else {
+                content.className += "bg-amber-600";
+                icon.textContent = "🎁";
+            }
+
+            box.classList.remove('hidden');
+            toastTimeout = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 2500);
+        }
+
+        // ==================== 頁面切換控制 ====================
+        function updateStepDots(step) {
+            for (let i = 1; i <= 4; i++) {
+                const dot = document.getElementById(`step-dot-${i}`);
+                if (i <= step) {
+                    dot.classList.remove('bg-white/40');
+                    dot.classList.add('bg-yellow-300');
+                } else {
+                    dot.classList.remove('bg-yellow-300');
+                    dot.classList.add('bg-white/40');
+                }
+            }
+        }
+
+        function showPage(pageNum) {
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`page-${i}`).classList.add('hidden');
+            }
+            const target = document.getElementById(`page-${pageNum}`);
+            target.classList.remove('hidden');
+            updateStepDots(pageNum);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // 第一頁 -> 第二頁
+        function startGame() {
+            playSound('click');
+            renderGrid();
+            showPage(2);
+        }
+
+        // ==================== 九宮格遊戲邏輯 ====================
+        function renderGrid() {
+            const container = document.getElementById('grid-container');
+            container.innerHTML = '';
+            selectedIds.clear();
+            correctCount = 0;
+            updateGridStatus();
+
+            gridItems.forEach(item => {
+                const btn = document.createElement('button');
+                btn.id = `grid-btn-${item.id}`;
+                btn.className = "grid-btn bg-white hover:bg-emerald-50 border-2 border-slate-300 rounded-2xl p-3 sm:p-5 flex flex-col items-center justify-center min-h-[95px] sm:min-h-[115px] cursor-pointer relative overflow-hidden";
+                btn.onclick = () => handleGridClick(item, btn);
+
+                btn.innerHTML = `
+                    <span class="text-xs sm:text-sm font-black opacity-60 mb-1">${item.num}</span>
+                    <span class="text-base sm:text-xl font-black text-center leading-tight">${item.text}</span>
+                    <span id="badge-${item.id}" class="absolute top-1.5 right-1.5 text-sm hidden"></span>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function handleGridClick(item, btnElement) {
+            // 若已點擊過則不重複觸發
+            if (selectedIds.has(item.id)) return;
+
+            selectedIds.add(item.id);
+            const badge = document.getElementById(`badge-${item.id}`);
+            badge.classList.remove('hidden');
+
+            if (item.isCorrect) {
+                playSound('correct');
+                btnElement.classList.remove('bg-white', 'hover:bg-emerald-50', 'border-slate-300');
+                btnElement.classList.add('selected-correct');
+                badge.textContent = "⭕";
+                correctCount++;
+                showToast(item.hint, 'success');
+            } else {
+                playSound('wrong');
+                btnElement.classList.remove('bg-white', 'hover:bg-emerald-50', 'border-slate-300');
+                btnElement.classList.add('selected-wrong');
+                badge.textContent = "❌";
+                showToast(item.hint, 'error');
+            }
+
+            updateGridStatus();
+        }
+
+        function updateGridStatus() {
+            document.getElementById('correct-count').textContent = correctCount;
+            const giftBadge = document.getElementById('gift-badge');
+            const nextBtn = document.getElementById('next-to-page3-btn');
+
+            if (correctCount >= 3) {
+                giftBadge.className = "bg-amber-400 text-amber-950 px-3 py-1 rounded-xl text-xs sm:text-sm font-black shadow-sm animate-bounce";
+                giftBadge.textContent = "🎉 已獲得小禮物資格！";
+
+                nextBtn.disabled = false;
+                nextBtn.className = "sm:w-2/3 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-lg sm:text-xl rounded-2xl shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2 cursor-pointer";
+                nextBtn.innerHTML = `<span>🎁 領取小禮物並前往下一題 ➔</span>`;
+            } else {
+                giftBadge.className = "bg-gray-200 text-gray-600 px-3 py-1 rounded-xl text-xs sm:text-sm font-bold";
+                giftBadge.textContent = `還差 ${3 - correctCount} 題獲得小禮物`;
+
+                nextBtn.disabled = true;
+                nextBtn.className = "sm:w-2/3 py-3.5 bg-gray-400 text-white font-black text-base sm:text-lg rounded-2xl shadow-inner flex items-center justify-center gap-2 cursor-not-allowed";
+                nextBtn.innerHTML = `<span>請先選中 3 個正確答案</span>`;
+            }
+        }
+
+        function resetGrid() {
+            playSound('click');
+            renderGrid();
+            showToast("已重新洗牌重置，請繼續挑戰！", "info");
+        }
+
+        // 第二頁 -> 第三頁
+        function goToPage3() {
+            if (correctCount < 3) return;
+            playSound('win');
+            showPage(3);
+        }
+
+        // ==================== 第三頁：未來就讀意願 ====================
+        function selectFuture(choice) {
+            playSound('win');
+            futureChoice = choice;
+
+            // 計算最終禮物等級（答對越多題禮物越好）
+            const rewardTitle = document.getElementById('reward-tier-title');
+            if (correctCount >= 6) {
+                rewardTitle.textContent = "👑 超級大禮包（全科制霸獎）";
+            } else if (correctCount >= 4) {
+                rewardTitle.textContent = "🌟 進階精美好禮一份";
+            } else {
+                rewardTitle.textContent = "🎁 闖關成功小禮物一份";
+            }
+
+            document.getElementById('final-score-text').textContent = `答對 ${correctCount} 題（過關！）`;
+            document.getElementById('final-choice-text').textContent = `${choice}（太棒了，兩個答案都對！⭕）`;
+
+            showPage(4);
+            launchConfetti();
+        }
+
+        // 重新開始整趟遊戲
+        function restartAll() {
+            playSound('click');
+            selectedIds.clear();
+            correctCount = 0;
+            futureChoice = "";
+            stopConfetti();
+            showPage(1);
+        }
+
+        // ==================== 慶祝彩帶特效 (Canvas) ====================
+        let confettiAnimationId;
+        function launchConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#8b5cf6'];
+            const pieces = Array.from({ length: 90 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height - canvas.height,
+                r: Math.random() * 6 + 4,
+                d: Math.random() * 3 + 2,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                tilt: Math.random() * 10 - 5
+            }));
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    ctx.beginPath();
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(p.x, p.y, p.r * 1.5, p.r);
+                    p.y += p.d;
+                    p.x += Math.sin(p.y * 0.03) * 1.5;
+                    if (p.y > canvas.height) {
+                        p.y = -10;
+                        p.x = Math.random() * canvas.width;
+                    }
+                });
+                confettiAnimationId = requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        function stopConfetti() {
+            cancelAnimationFrame(confettiAnimationId);
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        window.addEventListener('resize', () => {
+            const canvas = document.getElementById('confetti-canvas');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>

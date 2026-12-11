@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國立旗立農工闖關遊戲網頁</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 產生互動音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Google Fonts 思源黑體與圓體風格 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef3c7 50%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* 卡片進場與切換動畫 */
+        .page-transition {
+            animation: fadeInScale 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeInScale {
+            0% {
+                opacity: 0;
+                transform: translateY(15px) scale(0.98);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* 九宮格按鈕立體與點擊效果 */
+        .grid-btn {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 #cbd5e1;
+        }
+        .grid-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #cbd5e1;
+        }
+
+        /* 選中正確的樣式 */
+        .grid-btn.selected-correct {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: white;
+            border-color: #15803d;
+            box-shadow: 0 6px 0 #15803d;
+            transform: scale(1.03);
+        }
+
+        /* 選中錯誤的樣式 */
+        .grid-btn.selected-wrong {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+            border-color: #b91c1c;
+            box-shadow: 0 6px 0 #b91c1c;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-6px); }
+        }
+
+        /* 浮動獎盃動畫 */
+        .float-anim {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* 骰子滾動動畫 */
+        .dice-rolling {
+            animation: diceRoll 0.15s infinite linear;
+        }
+
+        @keyframes diceRoll {
+            0% { transform: rotate(0deg) scale(1.05); }
+            25% { transform: rotate(12deg) scale(1.1); }
+            50% { transform: rotate(0deg) scale(1.05); }
+            75% { transform: rotate(-12deg) scale(1.1); }
+            100% { transform: rotate(0deg) scale(1.05); }
+        }
+
+        /* 骰子點數樣式 */
+        .dice-face {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            width: 96px;
+            height: 96px;
+            padding: 12px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: inset 0 -4px 8px rgba(0,0,0,0.12), 0 8px 16px rgba(0,0,0,0.15);
+            border: 3px solid #e2e8f0;
+        }
+
+        .pip {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background-color: #1e293b;
+            align-self: center;
+            justify-self: center;
+        }
+
+        .pip.red {
+            background-color: #dc2626;
+            width: 22px;
+            height: 22px;
+        }
+
+        /* 彩帶畫布 */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- 慶祝彩帶畫布 -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- 自訂提示訊息框 (取代 alert) -->
+    <div id="toast-box" class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50 hidden transition-all duration-300">
+        <div id="toast-content" class="px-6 py-3 rounded-full shadow-xl font-bold text-white text-base sm:text-lg flex items-center gap-2">
+            <span id="toast-icon">💡</span>
+            <span id="toast-text">提示訊息</span>
+        </div>
+    </div>
+
+    <!-- 主應用程式容器 -->
+    <main class="w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-emerald-500 overflow-hidden relative">
+        
+        <!-- 頂部標題欄 -->
+        <header class="bg-gradient-to-r from-emerald-600 via-teal-600 to-green-600 text-white p-4 sm:p-6 text-center relative shadow-md">
+            <div class="inline-block bg-yellow-400 text-emerald-950 text-xs sm:text-sm font-black px-3 py-1 rounded-full mb-2 shadow-sm">
+                🎓 招生宣導互動體驗
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black tracking-wider drop-shadow">
+                國立旗立農工闖關遊戲網頁
+            </h1>
+            <!-- 進度指示器 -->
+            <div class="flex justify-center items-center gap-2 mt-4">
+                <div id="step-dot-1" class="h-2.5 w-10 rounded-full bg-yellow-300 transition-all"></div>
+                <div id="step-dot-2" class="h-2.5 w-10 rounded-full bg-white/40 transition-all"></div>
+                <div id="step-dot-3" class="h-2.5 w-10 rounded-full bg-white/40 transition-all"></div>
+                <div id="step-dot-4" class="h-2.5 w-10 rounded-full bg-white/40 transition-all"></div>
+            </div>
+        </header>
+
+        <!-- ==================== 第一頁：闖關說明 ==================== -->
+        <section id="page-1" class="p-5 sm:p-8 page-transition">
+            <div class="flex items-center gap-3 mb-5">
+                <span class="text-3xl sm:text-4xl">📢</span>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-emerald-800">闖關說明與學校介紹</h2>
+            </div>
+
+            <div class="space-y-4 text-gray-800 text-base sm:text-lg">
+                <!-- 說明 1 -->
+                <div class="bg-emerald-50 border-l-8 border-emerald-500 p-4 rounded-2xl shadow-sm flex items-start gap-3">
+                    <span class="bg-emerald-600 text-white font-black rounded-full w-7 h-7 flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <div>
+                        <p class="font-bold text-emerald-950 text-lg sm:text-xl">我們學校 — 國立旗山農工</p>
+                        <p class="text-sm text-emerald-700 mt-1">歷史悠久、校風純樸，培養全方位技術人才的優質國立學府！</p>
+                    </div>
+                </div>
+
+                <!-- 說明 2 -->
+                <div class="bg-amber-50 border-l-8 border-amber-500 p-4 rounded-2xl shadow-sm flex items-start gap-3">
+                    <span class="bg-amber-500 text-white font-black rounded-full w-7 h-7 flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <div class="w-full">
+                        <p class="font-bold text-amber-950 text-lg sm:text-xl mb-2">旗山農工科有 9 大科：</p>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🌱 農經科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🌺 園藝科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🐮 畜保科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🧵 家政科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🍞 食品科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🤖 生物機電科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">🚗 汽車科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">⚙️ 機械科</span>
+                            <span class="bg-white border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-xl text-sm shadow-xs">⚡ 電機科</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 說明 3 -->
+                <div class="bg-sky-50 border-l-8 border-sky-500 p-4 rounded-2xl shadow-sm flex items-start gap-3">
+                    <span class="bg-sky-600 text-white font-black rounded-full w-7 h-7 flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <div>
+                        <p class="font-bold text-sky-950 text-lg sm:text-xl">有專車且免費，上車點就在您們學校附近 🚌</p>
+                        <p class="text-sm text-sky-700 mt-1">上下學交通超便利，減輕家長接送負擔！</p>
+                    </div>
+                </div>
+
+                <!-- 說明 4 -->
+                <div class="bg-rose-50 border-l-8 border-rose-500 p-4 rounded-2xl shadow-sm flex items-start gap-3">
+                    <span class="bg-rose-600 text-white font-black rounded-full w-7 h-7 flex items-center justify-center shrink-0 mt-0.5">4</span>
+                    <div>
+                        <p class="font-bold text-rose-950 text-lg sm:text-xl">下面開始闖關答對越多題送的禮物越好喔 🎁</p>
+                        <p class="text-sm text-rose-700 mt-1">準備好了嗎？點擊下方按鈕立即挑戰！</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 開始按鈕 -->
+            <div class="mt-7 text-center">
+                <button onclick="startGame()" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xl sm:text-2xl rounded-2xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
+                    <span>🚀 開始闖關挑戰</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 第二頁：骰子比大小遊戲 ==================== -->
+        <section id="page-2" class="p-5 sm:p-8 hidden page-transition">
+            <div class="text-center mb-5">
+                <span class="inline-block bg-emerald-100 text-emerald-800 font-extrabold px-4 py-1 rounded-full text-sm mb-2">
+                    第一關：幸運骰子大對決
+                </span>
+                <h2 class="text-xl sm:text-2xl font-black text-gray-800">
+                    🎲 學校人員 VS 參加學生
+                </h2>
+                <p class="text-emerald-700 font-bold mt-1 text-sm sm:text-base">
+                    點數比學校人員<span class="text-rose-600 font-black">大</span>即獲勝並獲得小禮物！（輸了或平手可再玩一次喔）
+                </p>
+            </div>
+
+            <!-- 雙人對決舞台 -->
+            <div class="grid grid-cols-2 gap-3 sm:gap-6 items-center bg-gradient-to-b from-slate-50 to-emerald-50/60 p-4 sm:p-6 rounded-3xl border-2 border-emerald-200 shadow-inner relative">
+                
+                <!-- 左側：學校人員 -->
+                <div class="flex flex-col items-center bg-white p-4 rounded-2xl shadow-md border-2 border-sky-200">
+                    <div class="bg-sky-600 text-white text-xs sm:text-sm font-black px-3 py-1 rounded-full mb-2">
+                        🏫 學校人員
+                    </div>
+                    <div id="staff-dice-box" class="my-2 flex items-center justify-center">
+                        <!-- 預設顯示問號或骰子 -->
+                        <div class="dice-face flex items-center justify-center bg-sky-50 border-sky-300">
+                            <span class="col-span-3 row-span-3 text-4xl font-black text-sky-400">?</span>
+                        </div>
+                    </div>
+                    <div class="mt-2 text-center">
+                        <span class="text-xs text-gray-500 font-bold block">擲出點數</span>
+                        <span id="staff-score-display" class="text-2xl sm:text-3xl font-black text-sky-700">-</span>
+                    </div>
+                </div>
+
+                <!-- 中間 VS 徽章 -->
+                <div class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10 bg-amber-400 text-amber-950 font-black text-sm sm:text-lg w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-4 border-white shadow-lg">
+                    VS
+                </div>
+
+                <!-- 右側：參加學生 -->
+                <div class="flex flex-col items-center bg-white p-4 rounded-2xl shadow-md border-2 border-amber-300">
+                    <div class="bg-amber-500 text-white text-xs sm:text-sm font-black px-3 py-1 rounded-full mb-2">
+                        🎓 參加學生
+                    </div>
+                    <div id="student-dice-box" class="my-2 flex items-center justify-center">
+                        <div class="dice-face flex items-center justify-center bg-amber-50 border-amber-300">
+                            <span class="col-span-3 row-span-3 text-4xl font-black text-amber-400">?</span>
+                        </div>
+                    </div>
+                    <div class="mt-2 text-center">
+                        <span class="text-xs text-gray-500 font-bold block">擲出點數</span>
+                        <span id="student-score-display" class="text-2xl sm:text-3xl font-black text-amber-600">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 對決結果提示區 -->
+            <div id="dice-result-banner" class="mt-5 p-4 rounded-2xl bg-gray-100 border border-gray-200 text-center transition-all">
+                <p id="dice-result-text" class="text-base sm:text-lg font-extrabold text-gray-700">
+                    👇 點擊下方按鈕擲出骰子一決勝負！
+                </p>
+                <p id="dice-attempt-count" class="text-xs text-gray-500 font-bold mt-1">
+                    挑戰次數：0 次
+                </p>
+            </div>
+
+            <!-- 底部操作按鈕 -->
+            <div class="mt-6 flex flex-col gap-3">
+                <button id="roll-dice-btn" onclick="rollDiceBattle()" class="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-xl sm:text-2xl rounded-2xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
+                    <span>🎲 擲骰子比大小！</span>
+                </button>
+
+                <button id="next-to-page3-btn" onclick="goToPage3()" class="hidden w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-lg sm:text-xl rounded-2xl shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2 cursor-pointer animate-bounce">
+                    <span>🎁 獲得小禮物！前往下一題 ➔</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 第三頁：未來就讀意願調查 ==================== -->
+        <section id="page-3" class="p-5 sm:p-8 hidden page-transition">
+            <div class="text-center mb-6">
+                <span class="inline-block bg-purple-100 text-purple-800 font-extrabold px-4 py-1 rounded-full text-sm mb-2">
+                    最終關卡：升學志向調查
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-black text-gray-800 mt-2">
+                    請問您將來就讀的意願？
+                </h2>
+                <p class="text-gray-500 font-medium mt-2 text-sm sm:text-base">
+                    （請點擊下方大方塊選擇您的想法，選哪一個都有獎喔！✨）
+                </p>
+            </div>
+
+            <!-- 兩大選項方塊 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 my-6">
+                <!-- 選項 (1) 高職 -->
+                <button onclick="selectFuture('高職')" class="group relative bg-gradient-to-br from-emerald-50 to-teal-100 hover:from-emerald-500 hover:to-teal-600 border-4 border-emerald-400 hover:border-emerald-600 rounded-3xl p-6 sm:p-8 text-center shadow-lg transition-all duration-300 transform hover:-translate-y-1 active:scale-95 cursor-pointer">
+                    <div class="text-5xl sm:text-6xl mb-3 group-hover:scale-110 transition-transform">🛠️</div>
+                    <div class="inline-block bg-emerald-600 text-white group-hover:bg-white group-hover:text-emerald-700 font-black px-3 py-1 rounded-full text-sm mb-2">
+                        選項 (1)
+                    </div>
+                    <h3 class="text-2xl sm:text-3xl font-black text-emerald-950 group-hover:text-white">
+                        高職
+                    </h3>
+                    <p class="text-emerald-700 group-hover:text-emerald-100 text-sm mt-2 font-medium">
+                        學得一技之長、升學就業雙軌並進！
+                    </p>
+                </button>
+
+                <!-- 選項 (2) 高中 -->
+                <button onclick="selectFuture('高中')" class="group relative bg-gradient-to-br from-sky-50 to-indigo-100 hover:from-sky-500 hover:to-indigo-600 border-4 border-sky-400 hover:border-sky-600 rounded-3xl p-6 sm:p-8 text-center shadow-lg transition-all duration-300 transform hover:-translate-y-1 active:scale-95 cursor-pointer">
+                    <div class="text-5xl sm:text-6xl mb-3 group-hover:scale-110 transition-transform">📚</div>
+                    <div class="inline-block bg-sky-600 text-white group-hover:bg-white group-hover:text-sky-700 font-black px-3 py-1 rounded-full text-sm mb-2">
+                        選項 (2)
+                    </div>
+                    <h3 class="text-2xl sm:text-3xl font-black text-sky-950 group-hover:text-white">
+                        高中
+                    </h3>
+                    <p class="text-sky-700 group-hover:text-sky-100 text-sm mt-2 font-medium">
+                        探索學術知識、邁向理想大學！
+                    </p>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 第四頁：闖關成功與禮物兌換 ==================== -->
+        <section id="page-4" class="p-6 sm:p-8 hidden page-transition text-center">
+            <div class="float-anim text-6xl sm:text-7xl mb-3">🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-emerald-700 mb-2">
+                恭喜您！全部闖關成功！
+            </h2>
+            <p class="text-gray-600 font-bold text-base sm:text-lg mb-6">
+                感謝您的熱情參與，歡迎加入國立旗山農工大家庭！
+            </p>
+
+            <!-- 成績與禮物兌換券卡片 -->
+            <div class="bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-4 border-dashed border-amber-400 rounded-3xl p-5 sm:p-6 mb-6 shadow-inner relative">
+                <div class="text-xs font-black tracking-widest text-amber-600 uppercase mb-1">
+                    ★ 國立旗山農工 闖關獎勵憑證 ★
+                </div>
+                <div id="reward-tier-title" class="text-2xl sm:text-3xl font-black text-rose-600 my-2">
+                    🎁 闖關成功小禮物一份
+                </div>
+                <div class="bg-white/80 rounded-2xl p-4 mt-3 text-left space-y-2 border border-amber-200 text-sm sm:text-base">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600 font-bold">骰子對決結果：</span>
+                        <span id="final-score-text" class="font-black text-emerald-700">學生獲勝！</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600 font-bold">未來就讀意願：</span>
+                        <span id="final-choice-text" class="font-black text-indigo-700">高職 (答對！)</span>
+                    </div>
+                    <div class="flex justify-between border-t border-amber-200 pt-2">
+                        <span class="text-gray-600 font-bold">總評價：</span>
+                        <span class="font-black text-amber-600">⭐⭐⭐⭐⭐ 滿分過關</span>
+                    </div>
+                </div>
+                <p class="text-xs sm:text-sm text-amber-800 font-bold mt-4">
+                    👉 請出示此畫面給現場工作人員兌換禮物喔！
+                </p>
+            </div>
+
+            <button onclick="restartAll()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg rounded-2xl shadow-md transition active:scale-95 cursor-pointer">
+                🔁 讓下一位同學挑戰（重新開始）
+            </button>
+        </section>
+
+    </main>
+
+    <!-- 頁尾版權 -->
+    <footer class="mt-4 text-center text-gray-600 text-xs sm:text-sm font-medium">
+        國立旗山農工 招生宣導互動系統 © 2026
+    </footer>
+
+    <script>
+        // ==================== 遊戲狀態變數 ====================
+        let diceAttempts = 0;
+        let hasWonDice = false;
+        let lastStaffRoll = 0;
+        let lastStudentRoll = 0;
+        let isRolling = false;
+        let futureChoice = "";
+        let audioInitialized = false;
+
+        // ==================== 音效系統 (使用 Tone.js) ====================
+        function initAudio() {
+            if (!audioInitialized && typeof Tone !== 'undefined') {
+                Tone.start();
+                audioInitialized = true;
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                const synth = new Tone.Synth().toDestination();
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                } else if (type === 'roll') {
+                    synth.triggerAttackRelease("G4", "32n", now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease("E5", "16n", now);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.08);
+                } else if (type === 'wrong') {
+                    const saw = new Tone.Synth({ oscillator: { type: "sawtooth" } }).toDestination();
+                    saw.triggerAttackRelease("G2", "8n", now);
+                } else if (type === 'win') {
+                    const poly = new Tone.PolySynth().toDestination();
+                    poly.triggerAttackRelease(["C5", "E5", "G5", "C6"], "4n", now);
+                }
+            } catch (e) {
+                console.warn("Audio playback skipped:", e);
+            }
+        }
+
+        // ==================== 提示訊息 (Toast) ====================
+        let toastTimeout;
+        function showToast(message, type = 'info') {
+            const box = document.getElementById('toast-box');
+            const content = document.getElementById('toast-content');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-text');
+
+            clearTimeout(toastTimeout);
+            text.textContent = message;
+
+            content.className = "px-5 py-3 rounded-full shadow-2xl font-bold text-white text-sm sm:text-base flex items-center gap-2 ";
+            if (type === 'success') {
+                content.className += "bg-emerald-600";
+                icon.textContent = "✅";
+            } else if (type === 'error') {
+                content.className += "bg-rose-600";
+                icon.textContent = "❌";
+            } else {
+                content.className += "bg-amber-600";
+                icon.textContent = "🎁";
+            }
+
+            box.classList.remove('hidden');
+            toastTimeout = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 2500);
+        }
+
+        // ==================== 頁面切換控制 ====================
+        function updateStepDots(step) {
+            for (let i = 1; i <= 4; i++) {
+                const dot = document.getElementById(`step-dot-${i}`);
+                if (i <= step) {
+                    dot.classList.remove('bg-white/40');
+                    dot.classList.add('bg-yellow-300');
+                } else {
+                    dot.classList.remove('bg-yellow-300');
+                    dot.classList.add('bg-white/40');
+                }
+            }
+        }
+
+        function showPage(pageNum) {
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`page-${i}`).classList.add('hidden');
+            }
+            const target = document.getElementById(`page-${pageNum}`);
+            target.classList.remove('hidden');
+            updateStepDots(pageNum);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // 第一頁 -> 第二頁
+        function startGame() {
+            playSound('click');
+            resetDiceGame();
+            showPage(2);
+        }
+
+        // ==================== 骰子繪製與對決遊戲邏輯 ====================
+        // 根據點數 1~6 生成對應的立體骰子點陣 HTML
+        function getDiceHTML(value) {
+            // 3x3 網格位置對應 (1~9)
+            const pipMap = {
+                1: [5],
+                2: [3, 7],
+                3: [3, 5, 7],
+                4: [1, 3, 7, 9],
+                5: [1, 3, 5, 7, 9],
+                6: [1, 3, 4, 6, 7, 9]
+            };
+            const activePips = pipMap[value] || [];
+            let cells = '';
+            for (let i = 1; i <= 9; i++) {
+                if (activePips.includes(i)) {
+                    // 1點與4點傳統上為紅色
+                    const isRed = (value === 1 || value === 4) ? 'red' : '';
+                    cells += `<span class="pip ${isRed}"></span>`;
+                } else {
+                    cells += `<span></span>`;
+                }
+            }
+            return `<div class="dice-face">${cells}</div>`;
+        }
+
+        function resetDiceGame() {
+            diceAttempts = 0;
+            hasWonDice = false;
+            lastStaffRoll = 0;
+            lastStudentRoll = 0;
+            isRolling = false;
+
+            document.getElementById('staff-dice-box').innerHTML = `
+                <div class="dice-face flex items-center justify-center bg-sky-50 border-sky-300">
+                    <span class="col-span-3 row-span-3 text-4xl font-black text-sky-400">?</span>
+                </div>`;
+            document.getElementById('student-dice-box').innerHTML = `
+                <div class="dice-face flex items-center justify-center bg-amber-50 border-amber-300">
+                    <span class="col-span-3 row-span-3 text-4xl font-black text-amber-400">?</span>
+                </div>`;
+            document.getElementById('staff-score-display').textContent = '-';
+            document.getElementById('student-score-display').textContent = '-';
+            document.getElementById('dice-result-banner').className = "mt-5 p-4 rounded-2xl bg-gray-100 border border-gray-200 text-center transition-all";
+            document.getElementById('dice-result-text').textContent = "👇 點擊下方按鈕擲出骰子一決勝負！";
+            document.getElementById('dice-attempt-count').textContent = "挑戰次數：0 次";
+
+            const rollBtn = document.getElementById('roll-dice-btn');
+            rollBtn.classList.remove('hidden');
+            rollBtn.disabled = false;
+            rollBtn.innerHTML = `<span>🎲 擲骰子比大小！</span>`;
+
+            document.getElementById('next-to-page3-btn').classList.add('hidden');
+        }
+
+        function rollDiceBattle() {
+            if (isRolling) return;
+            isRolling = true;
+            diceAttempts++;
+
+            const rollBtn = document.getElementById('roll-dice-btn');
+            const staffBox = document.getElementById('staff-dice-box');
+            const studentBox = document.getElementById('student-dice-box');
+            const resultBanner = document.getElementById('dice-result-banner');
+            const resultText = document.getElementById('dice-result-text');
+
+            rollBtn.disabled = true;
+            rollBtn.innerHTML = `<span>🎲 骰子滾動中...</span>`;
+            staffBox.classList.add('dice-rolling');
+            studentBox.classList.add('dice-rolling');
+            resultText.textContent = "緊張時刻！骰子轉動中...";
+
+            // 滾動動畫期間隨機跳動點數
+            let ticks = 0;
+            const interval = setInterval(() => {
+                playSound('roll');
+                const tempStaff = Math.floor(Math.random() * 6) + 1;
+                const tempStudent = Math.floor(Math.random() * 6) + 1;
+                staffBox.innerHTML = getDiceHTML(tempStaff);
+                studentBox.innerHTML = getDiceHTML(tempStudent);
+                ticks++;
+
+                if (ticks >= 12) {
+                    clearInterval(interval);
+                    finishDiceRoll();
+                }
+            }, 90);
+        }
+
+        function finishDiceRoll() {
+            const staffBox = document.getElementById('staff-dice-box');
+            const studentBox = document.getElementById('student-dice-box');
+            const rollBtn = document.getElementById('roll-dice-btn');
+            const nextBtn = document.getElementById('next-to-page3-btn');
+            const resultBanner = document.getElementById('dice-result-banner');
+            const resultText = document.getElementById('dice-result-text');
+
+            staffBox.classList.remove('dice-rolling');
+            studentBox.classList.remove('dice-rolling');
+
+            // 產生最終點數 (1~6)
+            lastStaffRoll = Math.floor(Math.random() * 6) + 1;
+            lastStudentRoll = Math.floor(Math.random() * 6) + 1;
+
+            staffBox.innerHTML = getDiceHTML(lastStaffRoll);
+            studentBox.innerHTML = getDiceHTML(lastStudentRoll);
+
+            document.getElementById('staff-score-display').textContent = `${lastStaffRoll} 點`;
+            document.getElementById('student-score-display').textContent = `${lastStudentRoll} 點`;
+            document.getElementById('dice-attempt-count').textContent = `挑戰次數：第 ${diceAttempts} 次`;
+
+            isRolling = false;
+
+            // 判定勝負：學生點數大於學校人員即獲勝
+            if (lastStudentRoll > lastStaffRoll) {
+                hasWonDice = true;
+                playSound('correct');
+                resultBanner.className = "mt-5 p-4 rounded-2xl bg-emerald-100 border-2 border-emerald-400 text-center transition-all";
+                resultText.innerHTML = `<span class="text-emerald-800">🎉 太厲害了！${lastStudentRoll} 點大於 ${lastStaffRoll} 點，學生獲勝獲得小禮物！</span>`;
+                showToast("恭喜獲勝！解鎖小禮物資格！", "success");
+
+                // 隱藏重擲按鈕，顯示前往下一題按鈕
+                rollBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+            } else if (lastStudentRoll === lastStaffRoll) {
+                playSound('wrong');
+                resultBanner.className = "mt-5 p-4 rounded-2xl bg-amber-100 border-2 border-amber-400 text-center transition-all";
+                resultText.innerHTML = `<span class="text-amber-900">🤝 雙方都是 ${lastStudentRoll} 點平手！點數要比學校人員大才算贏喔，再玩一次吧！</span>`;
+                showToast("平手！再擲一次挑戰勝利！", "info");
+
+                rollBtn.disabled = false;
+                rollBtn.innerHTML = `<span>🔄 平手！再玩一次</span>`;
+            } else {
+                playSound('wrong');
+                resultBanner.className = "mt-5 p-4 rounded-2xl bg-rose-100 border-2 border-rose-400 text-center transition-all";
+                resultText.innerHTML = `<span class="text-rose-800">😅 差一點點！${lastStudentRoll} 點小於 ${lastStaffRoll} 點，學生輸了可以再玩一次喔！</span>`;
+                showToast("沒關係，再玩一次一定會贏！", "error");
+
+                rollBtn.disabled = false;
+                rollBtn.innerHTML = `<span>🔄 沒關係，再玩一次！</span>`;
+            }
+        }
+
+        // 第二頁 -> 第三頁
+        function goToPage3() {
+            if (!hasWonDice) return;
+            playSound('win');
+            showPage(3);
+        }
+
+        // ==================== 第三頁：未來就讀意願 ====================
+        function selectFuture(choice) {
+            playSound('win');
+            futureChoice = choice;
+
+            // 顯示最終禮物等級與骰子戰績
+            const rewardTitle = document.getElementById('reward-tier-title');
+            if (diceAttempts === 1) {
+                rewardTitle.textContent = "👑 超級幸運大禮包（一次就贏獎）";
+            } else {
+                rewardTitle.textContent = "🎁 闖關成功小禮物一份";
+            }
+
+            document.getElementById('final-score-text').textContent = `學生 ${lastStudentRoll} 點 勝 學校人員 ${lastStaffRoll} 點（第 ${diceAttempts} 次挑戰成功）`;
+            document.getElementById('final-choice-text').textContent = `${choice}（太棒了，兩個答案都對！⭕）`;
+
+            showPage(4);
+            launchConfetti();
+        }
+
+        // 重新開始整趟遊戲
+        function restartAll() {
+            playSound('click');
+            resetDiceGame();
+            futureChoice = "";
+            stopConfetti();
+            showPage(1);
+        }
+
+        // ==================== 慶祝彩帶特效 (Canvas) ====================
+        let confettiAnimationId;
+        function launchConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#8b5cf6'];
+            const pieces = Array.from({ length: 90 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height - canvas.height,
+                r: Math.random() * 6 + 4,
+                d: Math.random() * 3 + 2,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                tilt: Math.random() * 10 - 5
+            }));
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    ctx.beginPath();
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(p.x, p.y, p.r * 1.5, p.r);
+                    p.y += p.d;
+                    p.x += Math.sin(p.y * 0.03) * 1.5;
+                    if (p.y > canvas.height) {
+                        p.y = -10;
+                        p.x = Math.random() * canvas.width;
+                    }
+                });
+                confettiAnimationId = requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        function stopConfetti() {
+            cancelAnimationFrame(confettiAnimationId);
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        window.addEventListener('resize', () => {
+            const canvas = document.getElementById('confetti-canvas');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>

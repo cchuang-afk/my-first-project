@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國立旗山農工闖關遊戲網頁</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 繁體中文字型 (Noto Sans TC) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 FontAwesome 圖示庫 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入 Tone.js 產生互動音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #dcfce7 50%, #fef9c3 100%);
+            min-height: 100vh;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 卡片浮現動畫 */
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-slide-up {
+            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 按鈕點擊果凍效果 */
+        .btn-bounce:active {
+            transform: scale(0.96);
+        }
+
+        /* 選項方塊立體感與過渡 */
+        .option-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 #cbd5e1;
+        }
+        .option-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #94a3b8;
+        }
+        .option-card:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #94a3b8;
+        }
+
+        /* 選中狀態樣式 */
+        .option-selected {
+            background-color: #fef08a !important;
+            border-color: #eab308 !important;
+            color: #854d0e !important;
+            box-shadow: 0 4px 0 #ca8a04 !important;
+        }
+
+        /* 答對狀態樣式 */
+        .option-correct {
+            background-color: #bbf7d0 !important;
+            border-color: #22c55e !important;
+            color: #14532d !important;
+            box-shadow: 0 4px 0 #16a34a !important;
+        }
+
+        /* 答錯狀態樣式 */
+        .option-wrong {
+            background-color: #fecaca !important;
+            border-color: #ef4444 !important;
+            color: #7f1d1d !important;
+            box-shadow: 0 4px 0 #dc2626 !important;
+        }
+
+        /* 彩帶飄落動畫 */
+        @keyframes confettiFall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            z-index: 50;
+            pointer-events: none;
+            animation: confettiFall 3s linear forwards;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- 主遊戲容器 -->
+    <div id="app-container" class="w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-emerald-500 overflow-hidden relative">
+        
+        <!-- 頂部標題列 -->
+        <header class="bg-gradient-to-r from-emerald-600 via-teal-600 to-green-600 text-white p-5 sm:p-6 text-center relative shadow-md">
+            <div class="inline-flex items-center justify-center bg-white/20 px-3 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wider mb-2 backdrop-blur-sm">
+                <i class="fa-solid fa-seedling mr-1.5 text-yellow-300"></i> 校園招生互動體驗
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black tracking-wide drop-shadow">
+                國立旗山農工闖關遊戲
+            </h1>
+            
+            <!-- 進度條 (答題時顯示) -->
+            <div id="progress-container" class="hidden mt-4">
+                <div class="flex justify-between text-xs font-bold text-emerald-100 mb-1">
+                    <span id="progress-text">第 1 題 / 共 4 題</span>
+                    <span id="score-badge">目前得分: 0</span>
+                </div>
+                <div class="w-full bg-emerald-900/40 rounded-full h-3 overflow-hidden p-0.5">
+                    <div id="progress-bar" class="bg-yellow-400 h-full rounded-full transition-all duration-500" style="width: 25%"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 內容顯示區 -->
+        <main id="content-area" class="p-6 sm:p-8">
+            
+            <!-- ================= 第一頁：闖關說明 ================= -->
+            <section id="intro-page" class="animate-slide-up space-y-6">
+                <div class="text-center">
+                    <span class="inline-block bg-amber-100 text-amber-800 border-2 border-amber-300 font-black px-4 py-1.5 rounded-2xl text-lg sm:text-xl shadow-sm">
+                        <i class="fa-solid fa-bullhorn text-amber-500 mr-2"></i>闖關說明
+                    </span>
+                </div>
+
+                <!-- 說明清單卡片 -->
+                <div class="space-y-4 text-slate-700">
+                    <!-- 項目 1 -->
+                    <div class="flex items-start bg-emerald-50/80 border-2 border-emerald-200 p-4 rounded-2xl shadow-sm">
+                        <div class="flex-shrink-0 w-9 h-9 bg-emerald-600 text-white font-black rounded-xl flex items-center justify-center text-lg mr-3.5 shadow">
+                            1
+                        </div>
+                        <div class="pt-1 font-bold text-base sm:text-lg text-emerald-950">
+                            我們學校 — <span class="text-emerald-700 underline decoration-wavy decoration-amber-400">國立旗山農工</span>
+                        </div>
+                    </div>
+
+                    <!-- 項目 2 -->
+                    <div class="flex items-start bg-sky-50/80 border-2 border-sky-200 p-4 rounded-2xl shadow-sm">
+                        <div class="flex-shrink-0 w-9 h-9 bg-sky-600 text-white font-black rounded-xl flex items-center justify-center text-lg mr-3.5 shadow">
+                            2
+                        </div>
+                        <div class="pt-1">
+                            <p class="font-bold text-base sm:text-lg text-sky-950 mb-2">
+                                旗山農工科有 <span class="text-sky-700 font-black">9大科</span>：
+                            </p>
+                            <div class="flex flex-wrap gap-1.5">
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">農經科</span>
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">園藝科</span>
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">畜保科</span>
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">家政科</span>
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">食品科</span>
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">生物機電科</span>
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">汽車科</span>
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">機械科</span>
+                                <span class="bg-white border border-sky-300 text-sky-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg shadow-xs">電機科</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 項目 3 -->
+                    <div class="flex items-start bg-amber-50/80 border-2 border-amber-200 p-4 rounded-2xl shadow-sm">
+                        <div class="flex-shrink-0 w-9 h-9 bg-amber-500 text-white font-black rounded-xl flex items-center justify-center text-lg mr-3.5 shadow">
+                            3
+                        </div>
+                        <div class="pt-1 font-bold text-base sm:text-lg text-amber-950">
+                            <i class="fa-solid fa-bus text-amber-600 mr-1"></i> 有專車且<span class="text-rose-600 font-black">免費</span>，上車點就在您們學校附近！
+                        </div>
+                    </div>
+
+                    <!-- 項目 4 -->
+                    <div class="flex items-start bg-rose-50/80 border-2 border-rose-200 p-4 rounded-2xl shadow-sm">
+                        <div class="flex-shrink-0 w-9 h-9 bg-rose-500 text-white font-black rounded-xl flex items-center justify-center text-lg mr-3.5 shadow">
+                            4
+                        </div>
+                        <div class="pt-1 font-bold text-base sm:text-lg text-rose-950">
+                            <i class="fa-solid fa-gift text-rose-500 mr-1"></i> 下面開始闖關，<span class="text-rose-600 font-black">答對越多題送的禮物越好喔！</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 開始闖關按鈕 -->
+                <div class="pt-2">
+                    <button onclick="startGame()" class="btn-bounce w-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:from-amber-500 hover:to-rose-600 text-white font-black text-xl sm:text-2xl py-4 px-6 rounded-2xl shadow-lg border-b-4 border-rose-700 flex items-center justify-center gap-3 cursor-pointer">
+                        <span>開始闖關挑戰</span>
+                        <i class="fa-solid fa-circle-play text-2xl animate-pulse"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================= 答題頁面 (動態載入每題) ================= -->
+            <section id="quiz-page" class="hidden space-y-6">
+                <!-- 題目標題區 -->
+                <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-5 text-center shadow-inner">
+                    <span id="question-tag" class="inline-block bg-emerald-600 text-white text-xs sm:text-sm font-black px-3 py-1 rounded-full mb-2">
+                        第一題
+                    </span>
+                    <h2 id="question-title" class="text-xl sm:text-2xl font-black text-slate-800 leading-snug">
+                        題目載入中...
+                    </h2>
+                    <p id="question-subtitle" class="text-sm font-bold text-amber-600 mt-1.5 hidden"></p>
+                </div>
+
+                <!-- 大方塊選項區 -->
+                <div id="options-grid" class="grid gap-4">
+                    <!-- 選項方塊由 JS 動態生成 -->
+                </div>
+
+                <!-- 互動提示與確認按鈕區 (針對複選題或反饋提示) -->
+                <div id="feedback-box" class="hidden rounded-2xl p-4 text-center font-bold text-base sm:text-lg border-2"></div>
+
+                <!-- 多選題確認送出按鈕 (僅第三題顯示) -->
+                <div id="multi-submit-container" class="hidden pt-2">
+                    <button id="multi-submit-btn" onclick="submitMultiChoice()" disabled class="btn-bounce w-full bg-slate-300 text-slate-500 font-black text-lg sm:text-xl py-4 rounded-2xl border-b-4 border-slate-400 transition-all cursor-not-allowed">
+                        請選擇 3 個科系 (<span id="selected-count">0</span>/3)
+                    </button>
+                </div>
+
+                <!-- 下一題按鈕 (答題後顯示) -->
+                <div id="next-btn-container" class="hidden pt-2">
+                    <button onclick="nextQuestion()" class="btn-bounce w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg sm:text-xl py-4 rounded-2xl shadow-lg border-b-4 border-emerald-800 flex items-center justify-center gap-2 cursor-pointer">
+                        <span id="next-btn-text">下一題</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================= 結算頁面 ================= -->
+            <section id="result-page" class="hidden animate-slide-up text-center space-y-6">
+                <div class="relative inline-block">
+                    <div class="w-24 h-24 sm:w-28 sm:h-28 bg-amber-100 border-4 border-amber-400 rounded-full flex items-center justify-center mx-auto shadow-lg">
+                        <i id="result-icon" class="fa-solid fa-trophy text-5xl sm:text-6xl text-amber-500"></i>
+                    </div>
+                    <span class="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-rose-500 text-white text-xs font-black px-3 py-0.5 rounded-full whitespace-nowrap shadow">
+                        闖關完成
+                    </span>
+                </div>
+
+                <div>
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-800">恭喜完成旗山農工挑戰！</h2>
+                    <p id="result-score-text" class="text-lg sm:text-xl font-bold text-emerald-700 mt-2">
+                        您總共答對了 4 / 4 題！
+                    </p>
+                </div>
+
+                <!-- 禮物等級提示框 -->
+                <div id="prize-box" class="bg-gradient-to-br from-amber-50 to-orange-100 border-2 border-amber-300 rounded-2xl p-5 shadow-sm">
+                    <div class="text-amber-800 font-black text-lg sm:text-xl mb-1 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-gift text-rose-500"></i>
+                        <span id="prize-title">獲得「超級豪華大禮包」資格！</span>
+                    </div>
+                    <p class="text-sm text-amber-900/80 font-medium">
+                        請將此畫面出示給現場服務老師或學長姐兌換精美小禮物！
+                    </p>
+                </div>
+
+                <!-- 學生作答摘要 (方便現場老師了解學生興趣科系與升學意願) -->
+                <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 text-left space-y-2.5 text-sm sm:text-base">
+                    <div class="font-black text-slate-700 border-b border-slate-200 pb-1.5 flex items-center gap-2">
+                        <i class="fa-solid fa-clipboard-check text-emerald-600"></i>
+                        <span>您的專屬闖關紀錄卡：</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row sm:justify-between gap-1">
+                        <span class="text-slate-500 font-bold">最喜歡的 3 個科系：</span>
+                        <span id="summary-depts" class="font-black text-sky-700">未選擇</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row sm:justify-between gap-1">
+                        <span class="text-slate-500 font-bold">將來就讀意願：</span>
+                        <span id="summary-intent" class="font-black text-emerald-700">未選擇</span>
+                    </div>
+                </div>
+
+                <!-- 重新挑戰按鈕 -->
+                <div class="pt-2">
+                    <button onclick="resetGame()" class="btn-bounce w-full bg-slate-700 hover:bg-slate-800 text-white font-bold text-base sm:text-lg py-3.5 rounded-2xl border-b-4 border-slate-900 flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span>重新再玩一次 (下一位同學)</span>
+                    </button>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- 頁尾版權 -->
+        <footer class="bg-slate-100 text-slate-400 text-xs text-center py-3 border-t border-slate-200 font-medium">
+            國立旗山高級農工職業學校 ‧ 歡迎加入旗農大家庭
+        </footer>
+    </div>
+
+    <script>
+        // ================= 題庫設定 =================
+        const quizData = [
+            {
+                id: 1,
+                tag: "第一題",
+                title: "我們是哪一間學校？",
+                subtitle: "請點擊下方大方塊選擇正確答案",
+                type: "single",
+                gridClass: "grid-cols-1 sm:grid-cols-3",
+                options: [
+                    { label: "(1) 旗山農工", value: "旗山農工", icon: "fa-school", isCorrect: true },
+                    { label: "(2) 林園國中", value: "林園國中", icon: "fa-building", isCorrect: false },
+                    { label: "(3) 立志工商", value: "立志工商", icon: "fa-landmark", isCorrect: false }
+                ],
+                correctFeedback: "答對了！我們就是熱情有活力的「國立旗山農工」！"
+            },
+            {
+                id: 2,
+                tag: "第二題",
+                title: "我們學校坐專車需要錢嗎？",
+                subtitle: "回想一下剛剛的闖關說明喔！",
+                type: "single",
+                gridClass: "grid-cols-1 sm:grid-cols-2",
+                options: [
+                    { label: "(1) 免費", value: "免費", icon: "fa-face-laugh-beam", isCorrect: true },
+                    { label: "(2) 需要錢", value: "需要錢", icon: "fa-coins", isCorrect: false }
+                ],
+                correctFeedback: "答對了！搭乘學校專車完全「免費」，而且上車點就在你們學校附近超方便！"
+            },
+            {
+                id: 3,
+                tag: "第三題",
+                title: "請選擇下列您最喜歡的三科系",
+                subtitle: "★ 複選題：請點選 3 個您最有興趣的科系方塊",
+                type: "multi",
+                requiredCount: 3,
+                gridClass: "grid-cols-3", // 9大科剛好3x3大方塊排列
+                options: [
+                    { label: "農經科", value: "農經科", icon: "fa-wheat-awn" },
+                    { label: "園藝科", value: "園藝科", icon: "fa-leaf" },
+                    { label: "畜保科", value: "畜保科", icon: "fa-paw" },
+                    { label: "家政科", value: "家政科", icon: "fa-shirt" },
+                    { label: "食品科", value: "食品科", icon: "fa-utensils" },
+                    { label: "生物機電科", value: "生物機電科", icon: "fa-robot" },
+                    { label: "汽車科", value: "汽車科", icon: "fa-car" },
+                    { label: "機械科", value: "機械科", icon: "fa-gears" },
+                    { label: "電機科", value: "電機科", icon: "fa-bolt" }
+                ],
+                correctFeedback: "太棒了！這三個科系都非常適合您，歡迎來旗山農工探索專長！"
+            },
+            {
+                id: 4,
+                tag: "第四題",
+                title: "請問您將來就讀的意願",
+                subtitle: "請選擇您未來的升學方向（兩個答案都對喔！）",
+                type: "single",
+                allCorrect: true, // 該題兩個答案都對
+                gridClass: "grid-cols-1 sm:grid-cols-2",
+                options: [
+                    { label: "(1) 高職", value: "高職", icon: "fa-screwdriver-wrench", isCorrect: true },
+                    { label: "(2) 高中", value: "高中", icon: "fa-book-open", isCorrect: true }
+                ],
+                correctFeedback: "太棒了！無論選擇高職或高中，都祝福您築夢踏實，旗山農工隨時歡迎您！"
+            }
+        ];
+
+        // ================= 遊戲狀態變數 =================
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let isAnswered = false;
+        let selectedMultiOptions = [];
+        let userRecords = {
+            depts: [],
+            intent: ""
+        };
+
+        // ================= 音效系統 (Tone.js) =================
+        let synth = null;
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                if (!synth) return;
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "32n", now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "16n", now);
+                    synth.triggerAttackRelease(["C6"], "8n", now + 0.12);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(["E3", "Bb3"], "8n", now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.2);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.3);
+                }
+            } catch (e) {
+                // 忽略瀏覽器自動播放限制錯誤
+            }
+        }
+
+        // ================= 遊戲流程控制 =================
+        function startGame() {
+            playSound('click');
+            currentQuestionIndex = 0;
+            score = 0;
+            userRecords = { depts: [], intent: "" };
+            
+            document.getElementById('intro-page').classList.add('hidden');
+            document.getElementById('result-page').classList.add('hidden');
+            document.getElementById('quiz-page').classList.remove('hidden');
+            document.getElementById('progress-container').classList.remove('hidden');
+            
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            isAnswered = false;
+            selectedMultiOptions = [];
+            const q = quizData[currentQuestionIndex];
+
+            // 更新進度條
+            const progressPercent = ((currentQuestionIndex + 1) / quizData.length) * 100;
+            document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+            document.getElementById('progress-text').textContent = `第 ${currentQuestionIndex + 1} 題 / 共 ${quizData.length} 題`;
+            document.getElementById('score-badge').textContent = `目前答對: ${score} 題`;
+
+            // 動畫重觸發
+            const quizPage = document.getElementById('quiz-page');
+            quizPage.classList.remove('animate-slide-up');
+            void quizPage.offsetWidth;
+            quizPage.classList.add('animate-slide-up');
+
+            // 設定題目文字
+            document.getElementById('question-tag').textContent = q.tag;
+            document.getElementById('question-title').textContent = q.title;
+            
+            const subtitleEl = document.getElementById('question-subtitle');
+            if (q.subtitle) {
+                subtitleEl.textContent = q.subtitle;
+                subtitleEl.classList.remove('hidden');
+            } else {
+                subtitleEl.classList.add('hidden');
+            }
+
+            // 隱藏回饋與按鈕
+            const feedbackBox = document.getElementById('feedback-box');
+            feedbackBox.classList.add('hidden');
+            feedbackBox.className = "hidden rounded-2xl p-4 text-center font-bold text-base sm:text-lg border-2";
+            
+            document.getElementById('next-btn-container').classList.add('hidden');
+            
+            // 處理多選題確認按鈕顯示
+            const multiSubmitContainer = document.getElementById('multi-submit-container');
+            if (q.type === 'multi') {
+                multiSubmitContainer.classList.remove('hidden');
+                updateMultiSubmitButton();
+            } else {
+                multiSubmitContainer.classList.add('hidden');
+            }
+
+            // 渲染大方塊選項
+            const optionsGrid = document.getElementById('options-grid');
+            optionsGrid.className = `grid gap-3 sm:gap-4 ${q.gridClass}`;
+            optionsGrid.innerHTML = '';
+
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `opt-btn-${idx}`;
+                
+                // 針對第3題9大科方塊與其他單選題調整大方塊尺寸與排版
+                if (q.type === 'multi') {
+                    btn.className = "option-card bg-white border-2 border-slate-300 rounded-2xl p-3 sm:p-4 flex flex-col items-center justify-center gap-2 text-slate-800 font-black text-sm sm:text-lg cursor-pointer min-h-[90px] sm:min-h-[105px]";
+                    btn.innerHTML = `
+                        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-base sm:text-xl">
+                            <i class="fa-solid ${opt.icon}"></i>
+                        </div>
+                        <span class="tracking-tight text-center leading-tight">${opt.label}</span>
+                    `;
+                    btn.onclick = () => handleMultiSelect(idx, opt.value);
+                } else {
+                    btn.className = "option-card bg-white border-2 border-slate-300 rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center gap-3 text-slate-800 font-black text-lg sm:text-2xl cursor-pointer min-h-[110px] sm:min-h-[135px]";
+                    btn.innerHTML = `
+                        <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center text-2xl">
+                            <i class="fa-solid ${opt.icon}"></i>
+                        </div>
+                        <span>${opt.label}</span>
+                    `;
+                    btn.onclick = () => handleSingleSelect(idx);
+                }
+
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        // ================= 單選題處理邏輯 =================
+        function handleSingleSelect(selectedIndex) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const q = quizData[currentQuestionIndex];
+            const selectedOpt = q.options[selectedIndex];
+            const selectedBtn = document.getElementById(`opt-btn-${selectedIndex}`);
+
+            // 記錄第4題升學意願
+            if (q.id === 4) {
+                userRecords.intent = selectedOpt.value;
+            }
+
+            const feedbackBox = document.getElementById('feedback-box');
+            feedbackBox.classList.remove('hidden');
+
+            if (selectedOpt.isCorrect || q.allCorrect) {
+                score++;
+                playSound('correct');
+                selectedBtn.classList.add('option-correct');
+                selectedBtn.innerHTML += `<span class="text-xs bg-green-600 text-white px-2.5 py-0.5 rounded-full mt-1"><i class="fa-solid fa-check mr-1"></i>選擇正確</span>`;
+                
+                feedbackBox.classList.add('bg-green-50', 'border-green-400', 'text-green-800');
+                feedbackBox.innerHTML = `<i class="fa-solid fa-circle-check text-green-600 mr-1.5"></i> ${q.correctFeedback}`;
+            } else {
+                playSound('wrong');
+                selectedBtn.classList.add('option-wrong');
+                selectedBtn.innerHTML += `<span class="text-xs bg-red-600 text-white px-2.5 py-0.5 rounded-full mt-1"><i class="fa-solid fa-xmark mr-1"></i>再想一下喔</span>`;
+
+                // 標示出正確答案
+                q.options.forEach((opt, i) => {
+                    if (opt.isCorrect) {
+                        const correctBtn = document.getElementById(`opt-btn-${i}`);
+                        correctBtn.classList.add('option-correct');
+                        correctBtn.innerHTML += `<span class="text-xs bg-green-600 text-white px-2.5 py-0.5 rounded-full mt-1">正確答案</span>`;
+                    }
+                });
+
+                const correctAnswerLabel = q.options.find(o => o.isCorrect).label;
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-800');
+                feedbackBox.innerHTML = `<i class="fa-solid fa-circle-info text-rose-500 mr-1.5"></i> 沒關係！正確答案是 <strong>${correctAnswerLabel}</strong> 喔！`;
+            }
+
+            document.getElementById('score-badge').textContent = `目前答對: ${score} 題`;
+            showNextButton();
+        }
+
+        // ================= 多選題處理邏輯 (第3題選3科系) =================
+        function handleMultiSelect(idx, value) {
+            if (isAnswered) return;
+            const q = quizData[currentQuestionIndex];
+            const btn = document.getElementById(`opt-btn-${idx}`);
+            const existingPos = selectedMultiOptions.indexOf(value);
+
+            if (existingPos > -1) {
+                // 取消選取
+                playSound('click');
+                selectedMultiOptions.splice(existingPos, 1);
+                btn.classList.remove('option-selected');
+            } else {
+                // 檢查是否已達3個上限
+                if (selectedMultiOptions.length >= q.requiredCount) {
+                    playSound('wrong');
+                    const feedbackBox = document.getElementById('feedback-box');
+                    feedbackBox.className = "rounded-2xl p-3 text-center font-bold text-sm sm:text-base border-2 bg-amber-50 border-amber-400 text-amber-800";
+                    feedbackBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i> 最多只能選 3 個科系喔！若要更換請先點擊已選取的方塊取消。`;
+                    feedbackBox.classList.remove('hidden');
+                    return;
+                }
+                playSound('click');
+                selectedMultiOptions.push(value);
+                btn.classList.add('option-selected');
+                document.getElementById('feedback-box').classList.add('hidden');
+            }
+
+            updateMultiSubmitButton();
+        }
+
+        function updateMultiSubmitButton() {
+            const q = quizData[currentQuestionIndex];
+            const submitBtn = document.getElementById('multi-submit-btn');
+            const count = selectedMultiOptions.length;
+
+            if (count === q.requiredCount) {
+                submitBtn.disabled = false;
+                submitBtn.className = "btn-bounce w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-lg sm:text-xl py-4 rounded-2xl shadow-lg border-b-4 border-orange-700 transition-all cursor-pointer";
+                submitBtn.innerHTML = `<i class="fa-solid fa-paper-plane mr-2"></i>確認送出這 3 個科系！`;
+            } else {
+                submitBtn.disabled = true;
+                submitBtn.className = "w-full bg-slate-200 text-slate-500 font-black text-lg sm:text-xl py-4 rounded-2xl border-b-4 border-slate-300 transition-all cursor-not-allowed";
+                submitBtn.innerHTML = `請再選擇 ${q.requiredCount - count} 個科系 (${count}/${q.requiredCount})`;
+            }
+        }
+
+        function submitMultiChoice() {
+            const q = quizData[currentQuestionIndex];
+            if (isAnswered || selectedMultiOptions.length !== q.requiredCount) return;
+
+            isAnswered = true;
+            score++;
+            userRecords.depts = [...selectedMultiOptions];
+            playSound('correct');
+
+            // 將選中的方塊轉為綠色完成樣式
+            q.options.forEach((opt, idx) => {
+                const btn = document.getElementById(`opt-btn-${idx}`);
+                if (selectedMultiOptions.includes(opt.value)) {
+                    btn.classList.remove('option-selected');
+                    btn.classList.add('option-correct');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            document.getElementById('multi-submit-container').classList.add('hidden');
+            document.getElementById('score-badge').textContent = `目前答對: ${score} 題`;
+
+            const feedbackBox = document.getElementById('feedback-box');
+            feedbackBox.className = "rounded-2xl p-4 text-center font-bold text-base sm:text-lg border-2 bg-green-50 border-green-400 text-green-800";
+            feedbackBox.innerHTML = `<i class="fa-solid fa-heart text-rose-500 mr-1.5"></i> 您選擇了「<strong>${selectedMultiOptions.join('、')}</strong>」！${q.correctFeedback}`;
+            feedbackBox.classList.remove('hidden');
+
+            showNextButton();
+        }
+
+        // ================= 切換下一題與結算 =================
+        function showNextButton() {
+            const nextContainer = document.getElementById('next-btn-container');
+            const nextBtnText = document.getElementById('next-btn-text');
+            
+            if (currentQuestionIndex === quizData.length - 1) {
+                nextBtnText.textContent = "查看闖關成績與禮物！";
+            } else {
+                nextBtnText.textContent = "進入下一題";
+            }
+            nextContainer.classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            playSound('click');
+            currentQuestionIndex++;
+            if (currentQuestionIndex < quizData.length) {
+                renderQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        function showResults() {
+            playSound('win');
+            createConfetti();
+
+            document.getElementById('quiz-page').classList.add('hidden');
+            document.getElementById('progress-container').classList.add('hidden');
+            document.getElementById('result-page').classList.remove('hidden');
+
+            document.getElementById('result-score-text').textContent = `您總共答對了 ${score} / ${quizData.length} 題！`;
+
+            // 根據答對題數顯示不同禮物等級
+            const prizeTitle = document.getElementById('prize-title');
+            if (score === 4) {
+                prizeTitle.textContent = "滿分通關！獲得「旗農特級豪華禮物」資格！";
+            } else if (score === 3) {
+                prizeTitle.textContent = "表現優異！獲得「旗農精選好禮」資格！";
+            } else {
+                prizeTitle.textContent = "挑戰成功！獲得「旗農參加紀念小禮」資格！";
+            }
+
+            // 顯示學生選擇摘要
+            document.getElementById('summary-depts').textContent = userRecords.depts.length > 0 ? userRecords.depts.join('、') : "未紀錄";
+            document.getElementById('summary-intent').textContent = userRecords.intent || "未紀錄";
+        }
+
+        function resetGame() {
+            playSound('click');
+            document.getElementById('result-page').classList.add('hidden');
+            document.getElementById('quiz-page').classList.add('hidden');
+            document.getElementById('progress-container').classList.add('hidden');
+            document.getElementById('intro-page').classList.remove('hidden');
+        }
+
+        // ================= 慶祝彩帶動畫 =================
+        function createConfetti() {
+            const colors = ['#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#8b5cf6'];
+            for (let i = 0; i < 45; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                confetti.style.animationDelay = (Math.random() * 0.5) + 's';
+                document.body.appendChild(confetti);
+
+                setTimeout(() => {
+                    confetti.remove();
+                }, 4500);
+            }
+        }
+    </script>
+</body>
+</html>

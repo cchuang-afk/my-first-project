@@ -1628,16 +1628,20 @@
         async function deleteAllRegistrations() {
             if (!isAuthReady || !db) { displayMessage('系統尚未準備好。', 'error'); return; }
             hideConfirmModal(); 
-            displayMessage('正在清空所有報名資料...', 'error', 0);
+            displayMessage('正在清空所有報名與問卷資料...', 'error', 0);
 
             try {
-                const q = query(getRegistrationsCollectionRef());
-                const snapshot = await getDocs(q);
-                let deleteCount = 0;
+                const regSnapshot = await getDocs(query(getRegistrationsCollectionRef()));
+                let regDeleteCount = 0;
                 const deletePromises = [];
-                snapshot.forEach((doc) => { deletePromises.push(deleteDoc(doc.ref)); deleteCount++; });
+                regSnapshot.forEach((doc) => { deletePromises.push(deleteDoc(doc.ref)); regDeleteCount++; });
+
+                const surveySnapshot = await getDocs(query(getSurveysCollectionRef()));
+                let surveyDeleteCount = 0;
+                surveySnapshot.forEach((doc) => { deletePromises.push(deleteDoc(doc.ref)); surveyDeleteCount++; });
+
                 await Promise.all(deletePromises);
-                displayMessage(`已成功清空 ${deleteCount} 筆報名紀錄！`, 'success');
+                displayMessage(`已成功清空 ${regDeleteCount} 筆報名紀錄與 ${surveyDeleteCount} 筆滿意度調查紀錄！`, 'success');
 
                 // 資料清空後，即時重新檢查解鎖前台按鈕
                 await checkRegistrationLimitOnLoad();

@@ -519,7 +519,7 @@
         setLogLevel('debug');
 
         const EXPORT_PASSWORD = '661113'; // 管理員密碼
-        const REGISTRATION_START_TIME = new Date('2026-12-18T00:00:00+08:00'); // 116年12月18日 00:00 (台灣時間)
+        const REGISTRATION_START_TIME = new Date('2026-12-28T08:00:00+08:00'); // 115年12月28日 08:00 (台灣時間)
         
         // ** 報名會員白名單 **
         const REGISTRATION_ID_WHITELIST = [
@@ -928,7 +928,7 @@
         async function checkRegistrationLimitOnLoad() {
             if (new Date().getTime() < REGISTRATION_START_TIME.getTime()) {
                 toggleFormButton.disabled = true;
-                toggleFormButton.textContent = '尚未開放報名（116/12/18 00:00 開放）';
+                toggleFormButton.textContent = '尚未開放報名（115/12/28 08:00 開放）';
                 toggleFormButton.classList.add('opacity-50', 'cursor-not-allowed');
                 form.classList.add('hidden');
                 return;
@@ -1183,7 +1183,7 @@
             }
 
             if (new Date().getTime() < REGISTRATION_START_TIME.getTime()) {
-                showErrorModal('尚未開放報名', '本研習報名系統將於 116年12月18日 00:00 開放報名。');
+                showErrorModal('尚未開放報名', '本研習報名系統將於 115年12月28日 08:00 開放報名。');
                 return;
             }
 
